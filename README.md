@@ -43,14 +43,14 @@ Operational store (Postgres/SQLite) takes the frequent writes. Snowflake is the 
 Run `warehouse/analytics.sql` in Snowflake to create the views, then connect Power BI to them.
 Snowflake offers a 30-day free trial; check current terms and watch credit usage (set a resource monitor, suspend the warehouse when idle).
 
-## Free stack (no paid accounts)
-| Role | Free choice used | Paid/trial alternative (optional, later) |
-|---|---|---|
-| Scheduler / orchestration | GitHub Actions (`collect_free.yml`) | Azure Functions / Data Factory |
-| Raw storage | CSV on a `data` branch of this repo | Azure Blob Storage |
-| Transform | `etl/transform.py` (pandas, Parquet) | same |
-| Warehouse + SQL | DuckDB (`etl/load_duckdb.py`) | Snowflake (`warehouse/`) |
-| Dashboard | Power BI reading `reports/v_*.csv` | Power BI on Snowflake |
+## Tech stack
+| Role | Tools Used |
+|---|---|
+| Scheduler / orchestration | GitHub Actions (`collect_free.yml`) |
+| Raw storage | CSV on a `data` branch of this repo |
+| Transform | `etl/transform.py` (pandas, Parquet) |
+| Warehouse + SQL | DuckDB (`etl/load_duckdb.py`) | 
+| Dashboard | Power BI reading `reports/v_*.csv` | 
 
 Run the whole ETL on demo data:
     pip install -r etl/requirements.txt
