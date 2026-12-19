@@ -1,0 +1,135 @@
+{
+  "success": true,
+  "data": {
+    "trainNumber": "12951",
+    "trainName": "Mumbai Central - New Delhi Tejas Rajdhani Express",
+    "source": {
+      "code": "MMCT",
+      "name": "Mumbai Central"
+    },
+    "destination": {
+      "code": "NDLS",
+      "name": "New Delhi"
+    },
+    "sourceStation": {
+      "code": "MMCT",
+      "name": "Mumbai Central"
+    },
+    "destinationStation": {
+      "code": "NDLS",
+      "name": "New Delhi"
+    },
+    "summary": {
+      "averageArrivalDelayMinutes": 15,
+      "averageDepartureDelayMinutes": 15,
+      "punctualityPercentage": 12.5,
+      "maxDelayStation": {
+        "stationCode": "BRC",
+        "stationName": "Vadodara Jn",
+        "delayMinutes": 23
+      }
+    },
+    "route": [
+      {
+        "sequence": 1,
+        "stationCode": "MMCT",
+        "stationName": "Mumbai Central",
+        "day": 1,
+        "delayArrival": 0,
+        "delayDeparture": 0,
+        "arrivalDelayMinutes": 0,
+        "departureDelayMinutes": 0,
+        "scheduledDeparture": "17:00"
+      },
+      {
+        "sequence": 2,
+        "stationCode": "BVI",
+        "stationName": "Borivali",
+        "day": 1,
+        "delayArrival": 13,
+        "delayDeparture": 18,
+        "arrivalDelayMinutes": 13,
+        "departureDelayMinutes": 18,
+        "scheduledArrival": "17:20",
+        "scheduledDeparture": "17:22"
+      },
+      {
+        "sequence": 3,
+        "stationCode": "ST",
+        "stationName": "Surat",
+        "day": 1,
+        "delayArrival": 14,
+        "delayDeparture": 18,
+        "arrivalDelayMinutes": 14,
+        "departureDelayMinutes": 18,
+        "scheduledArrival": "19:43",
+        "scheduledDeparture": "19:48"
+      },
+      {
+        "sequence": 4,
+        "stationCode": "BRC",
+        "stationName": "Vadodara Jn",
+        "day": 1,
+        "delayArrival": 20,
+        "delayDeparture": 23,
+        "arrivalDelayMinutes": 20,
+        "departureDelayMinutes": 23,
+        "scheduledArrival": "21:06",
+        "scheduledDeparture": "21:16"
+      },
+      {
+        "sequence": 5,
+        "stationCode": "RTM",
+        "stationName": "Ratlam Jn",
+        "day": 2,
+        "delayArrival": 17,
+        "delayDeparture": 23,
+        "arrivalDelayMinutes": 17,
+        "departureDelayMinutes": 23,
+        "scheduledArrival": "00:25",
+        "scheduledDeparture": "00:28"
+      },
+      {
+        "sequence": 6,
+        "stationCode": "NAD",
+        "stationName": "Nagda Jn",
+        "day": 2,
+        "delayArrival": 15,
+        "delayDeparture": 19,
+        "arrivalDelayMinutes": 15,
+        "departureDelayMinutes": 19,
+        "scheduledArrival": "01:08",
+        "scheduledDeparture": "01:10"
+      },
+      {
+        "sequence": 7,
+        "stationCode": "KOTA",
+        "stationName": "Kota Jn",
+        "day": 2,
+        "delayArrival": 22,
+        "delayDeparture": 17,
+        "arrivalDelayMinutes": 22,
+        "departureDelayMinutes": 17,
+        "scheduledArrival": "03:15",
+        "scheduledDeparture": "03:20"
+      },
+      {
+        "sequence": 8,
+        "stationCode": "NDLS",
+        "stationName": "New Delhi",
+        "day": 2,
+        "delayArrival": 18,
+        "delayDeparture": 0,
+        "arrivalDelayMinutes": 18,
+        "departureDelayMinutes": 0,
+        "scheduledArrival": "08:32"
+      }
+    ]
+  },
+  "meta": {
+    "timestamp": "2026-12-14T18:39:52+05:30",
+    "traceId": "3c4c3a52-f5a9-476d-b3a9-7c3c5cabcfba",
+    "source": "external",
+    "executionTime": 13
+  }
+}

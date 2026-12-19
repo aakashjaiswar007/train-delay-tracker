@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Where’s my train</title>
+<meta name="claude:search" content="A train tracker chatbot demo for Indian Railways. Type a train number to see a route strip map showing where the train is versus where the timetable says it should be, its delay, next stops, arrival at your station and a predicted delay, plus a delay history view. Demo data only. Blue and yellow railway signage style, light and dark.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9edf3;--panel:#fff;--ink:#0f1b33;--mute:#5a6679;--line:#d3dae5;--board:#0f2557;--yellow:#f5b800;--red:#c62828;--green:#17794a;--track:#b6c0d0;--bubble:#e5eaf2;--blue:#0f2557;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#080d19;--panel:#101829;--ink:#e9eef8;--mute:#97a4ba;--line:#202d45;--board:#16316f;--red:#ff8c85;--green:#6fd3a0;--track:#38465f;--bubble:#1a2640;--blue:#9db9f5}}
+:root[data-theme="dark"]{--bg:#080d19;--panel:#101829;--ink:#e9eef8;--mute:#97a4ba;--line:#202d45;--board:#16316f;--red:#ff8c85;--green:#6fd3a0;--track:#38465f;--bubble:#1a2640;--blue:#9db9f5}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif}
+.d{font-family:"Barlow Condensed","Arial Narrow",sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.bar{display:flex;align-items:center;gap:16px;padding:12px 20px;max-width:1120px;margin:0 auto}
+.brand{font-size:26px;font-weight:700;letter-spacing:.01em;margin-right:auto}
+.brand i{display:inline-block;width:14px;height:14px;background:var(--yellow);border-radius:3px;margin-right:8px;transform:translateY(1px)}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;padding:5px 16px;border-radius:999px;font-weight:500}
+.seg button[aria-selected="true"]{background:var(--board);color:#fff}
+.theme{border:1px solid var(--line);background:var(--panel);border-radius:999px;width:36px;height:36px}
+main{max-width:1120px;margin:0 auto;padding:0 20px 28px;display:grid;gap:18px;grid-template-columns:1fr}
+@media(min-width:900px){main{grid-template-columns:340px 1fr;align-items:start}}
+#chat{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;height:440px}
+@media(min-width:900px){#chat{height:640px;position:sticky;top:12px}}
+#log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-bottom:10px}
+.m{max-width:90%;padding:8px 12px;border-radius:14px 14px 14px 4px;background:var(--bubble);white-space:pre-wrap;font-size:15px}
+.m.me{align-self:flex-end;background:var(--board);color:#fff;border-radius:14px 14px 4px 14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chips button{border:1px solid var(--line);background:none;border-radius:999px;padding:3px 12px;font-size:14px}
+form{display:flex;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-width:0}
+input{flex:1}
+form button{background:var(--yellow);color:#14181f;border:0;border-radius:10px;font-weight:700;padding:0 18px}
+.board{background:var(--board);color:#fff;border-radius:18px 18px 0 0;padding:18px 22px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.board .n{font-size:64px;line-height:.9;font-weight:700;color:var(--yellow)}
+.board .nm{font-size:22px;font-weight:600}
+.board .rt{color:#b9c8ea;font-size:14px}
+.pill{font-weight:700;padding:5px 14px;border-radius:999px;background:#fff;color:var(--red)}
+.pill.ok{color:var(--green)}
+.sheet{background:var(--panel);border:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px;padding:8px 22px 20px}
+.scroll{overflow-x:auto;margin:0 -22px;padding:0 22px}
+#map{display:block;min-width:560px;width:100%;height:auto}
+#map text{fill:var(--ink);font-family:"Hanken Grotesk",sans-serif}
+#map .t{fill:var(--mute);font-size:12px}
+#map .pm{transition:transform 1.4s cubic-bezier(.3,.7,.2,1)}
+#prog{transition:width 1.4s cubic-bezier(.3,.7,.2,1)}
+@media(prefers-reduced-motion:reduce){#map .pm,#prog{transition:none}}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:1px solid var(--line);margin-top:6px}
+.stats>div{padding:14px 14px 0 0}
+.stats>div+div{padding-left:14px;border-left:1px solid var(--line)}
+.stats small{display:block;color:var(--mute);font-size:13px}
+.stats .v{font-size:34px;font-weight:700;line-height:1.1}
+.stats select{font-size:14px;padding:3px 6px;border-radius:6px;margin-top:2px;max-width:100%}
+@media(max-width:560px){.stats{grid-template-columns:1fr}.stats>div+div{border-left:0;padding-left:0}}
+h2{font-size:22px;margin:22px 0 4px;font-weight:600}
+.next{list-style:none;margin:0;padding:0}
+.next li{display:grid;grid-template-columns:1fr auto auto;gap:14px;padding:9px 0;border-bottom:1px solid var(--line)}
+.next .d{font-size:20px;font-weight:600}
+.next s{color:var(--mute);text-decoration:none}
+.late{color:var(--red)}.ok{color:var(--green)}
+.src{font-size:13px;color:var(--mute);margin:14px 0 0}
+#hist{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px}
+#hist svg{width:100%;height:auto}
+#hist text{fill:var(--mute);font:12px "Hanken Grotesk",sans-serif}
+.hs{display:flex;gap:28px;flex-wrap:wrap;margin:8px 0 12px}
+.hs .v{font-size:34px;font-weight:700;display:block;line-height:1.1}
+</style>
+</head>
+<body>
+<div class="bar">
+<span class="brand d"><i></i>Where’s my train</span>
+<div class="seg" role="tablist"><button role="tab" id="t1" aria-selected="true">Live</button><button role="tab" id="t2" aria-selected="false">History</button></div>
+<button class="theme" id="th" aria-label="Switch light or dark">◐</button>
+</div>
+<main>
+<section id="chat" aria-label="Chat">
+<div class="chips" id="chips"></div>
+<div id="log" aria-live="polite"></div>
+<form id="f"><input id="q" placeholder="Train number or question" autocomplete="off" aria-label="Train number or question"><button>Ask</button></form>
+</section>
+<div id="right">
+<section id="live" aria-label="Live status"></section>
+<section id="hist" hidden aria-label="Delay history"></section>
+</div>
+</main>
+<script>
+// DEMO DATA ONLY. Not real timetables. Replace with calls to your backend.
+const T={
+"12951":{name:"Mumbai Rajdhani",start:"17:00",s:["Mumbai Central","Borivali","Surat","Vadodara","Kota","New Delhi"],m:[0,35,170,255,555,935],pos:3.4,delay:18,h:[0,4,9,13,21,26]},
+"12009":{name:"Shatabdi Express",start:"06:25",s:["Mumbai Central","Surat","Vadodara","Ahmedabad"],m:[0,175,275,390],pos:1.6,delay:0,h:[0,2,3,4]},
+"11007":{name:"Deccan Express",start:"07:10",s:["Mumbai CSMT","Dadar","Kalyan","Lonavala","Pune"],m:[0,10,50,155,195],pos:2.5,delay:7,h:[0,1,4,9,11]}
+};
+let cur=null,sel=null;const $=i=>document.getElementById(i),log=$("log");
+const clk=(t,x)=>{const [a,b]=t.start.split(":").map(Number),v=a*60+b+x,d=Math.floor(v/1440),r=v%1440;return String(Math.floor(r/60)).padStart(2,"0")+":"+String(r%60).padStart(2,"0")+(d?" +"+d:"")};
+const tAt=(t,p)=>{const i=Math.min(Math.floor(p),t.m.length-2),f=p-i;return t.m[i]+(t.m[i+1]-t.m[i])*f};
+const iAt=(t,x)=>{const m=t.m,n=m.length-1;if(x>=m[n])return n;let i=0;while(m[i+1]<=x)i++;return i+(x-m[i])/(m[i+1]-m[i])};
+const est=(t,k)=>Math.round(.6*t.delay+.4*t.h[k]);
+const where=t=>{const i=Math.floor(t.pos),f=Math.round((t.pos-i)*100);return t.pos===i?"at "+t.s[i]:"between "+t.s[i]+" and "+t.s[i+1]+" ("+f+"% of the way)"};
+function say(x,me){const d=document.createElement("div");d.className="m"+(me?" me":"");d.textContent=x;log.appendChild(d);log.scrollTop=log.scrollHeight}
+function render(no){
+const t=T[no];if(cur!==no)sel=t.s.length-1;cur=no;
+const n=t.s.length,W=n*150,X=k=>75+k*150,xa=X(t.pos),xs=X(iAt(t,tAt(t,t.pos)+t.delay)),late=t.delay>5;
+const ghost=t.delay>0?`<g><circle cx="${xs}" cy="80" r="12" fill="none" stroke="var(--yellow)" stroke-width="3" stroke-dasharray="4 3"/><text x="${xs}" y="34" text-anchor="middle" class="t">Timetable says here</text><line x1="${Math.min(xa,xs)}" x2="${Math.max(xa,xs)}" y1="58" y2="58" stroke="var(--red)" stroke-width="3"/><text x="${(xa+xs)/2}" y="50" text-anchor="middle" font-weight="700" fill="var(--red)" style="fill:var(--red)">+${t.delay} min</text></g>`:"";
+const ticks=t.s.map((s,k)=>`<circle cx="${X(k)}" cy="80" r="6" fill="${k<=t.pos?"var(--board)":"var(--panel)"}" stroke="${k<=t.pos?"var(--board)":"var(--track)"}" stroke-width="3"/><text x="${X(k)}" y="132" text-anchor="middle" font-weight="500">${s}</text><text x="${X(k)}" y="150" text-anchor="middle" class="t">${clk(t,t.m[k])}</text>`).join("");
+const opts=t.s.map((s,k)=>`<option value="${k}" ${k===sel?"selected":""}>${s}</option>`).join("");
+const nx=t.s.map((s,k)=>k>t.pos?`<li><span class="d">${s}</span><s>${clk(t,t.m[k])}</s><b class="${est(t,k)>5?"late":"ok"}">${clk(t,t.m[k]+est(t,k))}</b></li>`:"").join("");
+const here=Math.ceil(t.pos);
+$("live").innerHTML=`<div class="board"><div><div class="n d">${no}</div><div class="nm d">${t.name}</div><div class="rt">${t.s[0]} to ${t.s[n-1]}</div></div><span class="pill ${late?"":"ok"}">${t.delay>0?t.delay+" min late":"On time"}</span></div>
+<div class="sheet"><div class="scroll"><svg id="map" viewBox="0 0 ${W} 160" role="img" aria-label="Route map: ${t.name} is ${where(t)}, ${t.delay} minutes late">
+<line x1="75" x2="${X(n-1)}" y1="80" y2="80" stroke="var(--track)" stroke-width="6" stroke-linecap="round"/>
+<rect id="prog" x="75" y="77" height="6" rx="3" fill="var(--board)" style="width:0"/>
+${ghost}${ticks}
+<g class="pm" id="pm" style="transform:translateX(75px)"><circle cy="80" r="14" fill="var(--board)" stroke="var(--yellow)" stroke-width="4"/><circle cy="80" r="4" fill="var(--yellow)"/><text y="108" text-anchor="middle" font-weight="700" font-size="13">Now</text></g></svg></div>
+<div class="stats"><div><small>Position</small><span class="v d" style="font-size:24px">${where(t)}</span></div>
+<div><small>Delay</small><span class="v d ${late?"late":"ok"}">${t.delay>0?t.delay+" min":"None"}</span></div>
+<div><small>Arrival at <select id="st" aria-label="Your station">${opts}</select></small><span class="v d" id="arr"></span></div></div>
+<h2 class="d">Next stops</h2><ol class="next" style="padding:0">${nx||"<li><span>Journey complete</span></li>"}</ol>
+<p class="src">Source: demo data. Updated ${new Date().toTimeString().slice(0,5)}. Predicted times are an estimate from a simple model, not official railway information.</p></div>`;
+const arr=()=>{const k=+$("st").value;sel=k;$("arr").innerHTML=k<=t.pos?"Passed":clk(t,t.m[k]+est(t,k))+` <small style="display:inline;font-size:13px;font-family:Hanken Grotesk">est.</small>`};
+$("st").onchange=arr;arr();
+requestAnimationFrame(()=>requestAnimationFrame(()=>{$("pm").style.transform=`translateX(${xa}px)`;$("prog").style.width=(xa-75)+"px"}));
+hist(t)}
+function hist(t){
+const mx=Math.max(...t.h,10),w=640/t.s.length,avg=(t.h.reduce((a,b)=>a+b,0)/t.h.length).toFixed(1),worst=t.s[t.h.indexOf(Math.max(...t.h))],ontime=Math.round(t.h.filter(v=>v<=5).length/t.h.length*100);
+$("hist").innerHTML=`<h2 class="d" style="margin-top:0">${t.name} delay history</h2><div class="hs"><div><small>Average delay</small><span class="v d">${avg} min</span></div><div><small>Worst stop</small><span class="v d">${worst}</span></div><div><small>Stops within 5 min</small><span class="v d">${ontime}%</span></div></div>
+<svg viewBox="0 0 640 250" role="img" aria-label="Average delay by stop">${t.h.map((v,i)=>{const h=v/mx*170,x=i*w+w*.2;return `<rect x="${x}" y="${200-h}" width="${w*.6}" height="${h}" rx="4" fill="${v>10?"var(--red)":"var(--board)"}"/><text x="${x+w*.3}" y="${192-h}" text-anchor="middle">${v}</text><text x="${x+w*.3}" y="222" text-anchor="middle">${t.s[i].split(" ")[0]}</text>`}).join("")}</svg>
+<p class="src">Demo numbers. In the real pipeline this comes from your logged delay table, the same one that feeds the ML model and a Power BI dashboard.</p>`}
+function answer(x){
+const m=x.match(/\b\d{5}\b/),no=m?m[0]:cur;
+if(!no){say("Send a 5-digit train number, for example 12951.");return}
+if(!T[no]){say("Train "+no+" isn’t in the demo. Try 12951, 12009 or 11007.");return}
+render(no);const t=T[no],l=x.toLowerCase();
+const st=t.s.findIndex(s=>l.includes(s.split(" ")[0].toLowerCase()));
+if(/next|stops/.test(l))say(t.s.filter((s,k)=>k>t.pos).slice(0,3).map(s=>s+" "+clk(t,t.m[t.s.indexOf(s)]+est(t,t.s.indexOf(s)))).join("\n")||"This train has finished its journey.");
+else if(/arriv|reach|when/.test(l)){const k=st>=0?st:t.s.length-1;say(k<=t.pos?"It has already passed "+t.s[k]+".":"Expected at "+t.s[k]+" around "+clk(t,t.m[k]+est(t,k))+" (scheduled "+clk(t,t.m[k])+"). This is an estimate.")}
+else if(/late|delay/.test(l))say(t.delay>0?t.name+" is running "+t.delay+" min late.":t.name+" is on time.");
+else if(/where|location|now/.test(l))say(t.name+" is "+where(t)+".");
+else say(t.name+" is "+where(t)+". "+(t.delay>0?t.delay+" min late.":"On time."))}
+$("f").onsubmit=e=>{e.preventDefault();const v=$("q").value.trim();if(!v)return;say(v,true);$("q").value="";answer(v)};
+$("chips").innerHTML=Object.keys(T).map(n=>`<button type="button" data-n="${n}">${n}</button>`).join("")+`<button type="button" data-q="Next stops">Next stops</button><button type="button" data-q="Is it late?">Is it late?</button>`;
+$("chips").onclick=e=>{const b=e.target;const v=b.dataset.n||b.dataset.q;if(v){say(v,true);answer(v)}};
+const tab=a=>{$("t1").setAttribute("aria-selected",a===1);$("t2").setAttribute("aria-selected",a===2);$("live").hidden=a!==1;$("hist").hidden=a!==2};
+$("t1").onclick=()=>tab(1);$("t2").onclick=()=>tab(2);
+$("th").onclick=()=>{const r=document.documentElement,d=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;r.dataset.theme=d?"light":"dark"};
+say("Send a train number and I’ll show where it is and how late it’s running. Demo data only.");
+render("12951");
+</script>
+</body>
+</html>

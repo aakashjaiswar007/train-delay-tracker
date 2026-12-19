@@ -1,0 +1,8 @@
+{
+  "baseline_historical_mean": 5.77,
+  "baseline_persistence": 4.79,
+  "gradient_boosting": 4.8,
+  "train_rows": 1728,
+  "test_rows": 432,
+  "data": "SYNTHETIC - not a real result"
+}

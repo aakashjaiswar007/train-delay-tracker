@@ -1,0 +1,16 @@
+train_no,seq,station,delay_min
+11007,0,Mumbai CSMT,2.4
+11007,1,Dadar,3.2
+11007,2,Kalyan,5.2
+11007,3,Lonavala,5.7
+11007,4,Pune,6.1
+12009,0,Mumbai Central,2.4
+12009,1,Surat,3.6
+12009,2,Vadodara,4.1
+12009,3,Ahmedabad,4.5
+12951,0,Mumbai Central,2.3
+12951,1,Borivali,3.2
+12951,2,Surat,5.4
+12951,3,Vadodara,5.9
+12951,4,Kota,7.9
+12951,5,New Delhi,8.2

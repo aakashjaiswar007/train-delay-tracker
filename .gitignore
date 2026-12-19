@@ -1,0 +1,8 @@
+.env
+train.db
+venv/
+__pycache__/
+ml/model.joblib
+data/quota.json
+data/cache_*.json
+snapshot.log

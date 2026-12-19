@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Where’s my train</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9edf3;--panel:#fff;--ink:#0f1b33;--mute:#5a6679;--line:#d3dae5;--board:#0f2557;--yellow:#f5b800;--red:#c62828;--green:#17794a;--track:#b6c0d0;--bubble:#e5eaf2;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#080d19;--panel:#101829;--ink:#e9eef8;--mute:#97a4ba;--line:#202d45;--board:#16316f;--red:#ff8c85;--green:#6fd3a0;--track:#38465f;--bubble:#1a2640}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif}
+.d{font-family:"Barlow Condensed","Arial Narrow",sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.bar{display:flex;align-items:center;gap:16px;padding:12px 20px;max-width:1120px;margin:0 auto}
+.brand{font-size:26px;font-weight:700;margin-right:auto}
+.brand i{display:inline-block;width:14px;height:14px;background:var(--yellow);border-radius:3px;margin-right:8px}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;padding:5px 16px;border-radius:999px;font-weight:500}
+.seg button[aria-selected="true"]{background:var(--board);color:#fff}
+main{max-width:1120px;margin:0 auto;padding:0 20px 28px;display:grid;gap:18px;grid-template-columns:1fr}
+@media(min-width:900px){main{grid-template-columns:340px 1fr;align-items:start}}
+#chat{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;height:440px}
+@media(min-width:900px){#chat{height:640px;position:sticky;top:12px}}
+#log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-bottom:10px}
+.m{max-width:90%;padding:8px 12px;border-radius:14px 14px 14px 4px;background:var(--bubble);white-space:pre-wrap;font-size:15px}
+.m.me{align-self:flex-end;background:var(--board);color:#fff;border-radius:14px 14px 4px 14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chips button{border:1px solid var(--line);background:none;border-radius:999px;padding:3px 12px;font-size:14px}
+form{display:flex;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-width:0}
+input{flex:1}
+form button{background:var(--yellow);color:#14181f;border:0;border-radius:10px;font-weight:700;padding:0 18px}
+.board{background:var(--board);color:#fff;border-radius:18px 18px 0 0;padding:18px 22px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.board .n{font-size:64px;line-height:.9;font-weight:700;color:var(--yellow)}
+.board .nm{font-size:22px;font-weight:600}
+.board .rt{color:#b9c8ea;font-size:14px}
+.pill{font-weight:700;padding:5px 14px;border-radius:999px;background:#fff;color:var(--red)}
+.pill.ok{color:var(--green)}
+.sheet{background:var(--panel);border:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px;padding:8px 22px 20px}
+main>*,.sheet,.rail{min-width:0;max-width:100%}
+.rail{overflow-x:auto;margin:0 -22px;cursor:grab;scrollbar-width:thin;overscroll-behavior-x:contain}
+.rail.drag{cursor:grabbing;user-select:none}
+.lane{position:relative;display:flex;height:150px}
+.st{flex:1 0 130px;position:relative;text-align:center;padding:78px 4px 0;min-width:0}
+.st.first,.st.last{position:sticky;z-index:3;background:var(--panel)}
+.st.first{left:0;box-shadow:8px 0 8px -8px rgba(0,0,0,.35)}
+.st.last{right:0;box-shadow:-8px 0 8px -8px rgba(0,0,0,.35)}
+.st b{display:block;font-weight:500;font-size:14px;line-height:1.25}
+.st small{display:block;color:var(--mute);font-size:12px}
+.st .dot{position:absolute;top:49px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--panel);border:3px solid var(--track);z-index:1}
+.st.done .dot{background:var(--board);border-color:var(--board)}
+.hf{position:absolute;top:53px;height:6px;width:50%;background:linear-gradient(90deg,var(--board) var(--p),var(--track) var(--p))}
+.hf.l{left:0}.hf.r{right:0;left:auto}
+.tr{position:absolute;top:56px;z-index:2;transform:translate(-50%,-50%);transition:left 1.4s cubic-bezier(.3,.7,.2,1)}
+.tr b{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--board);border:3px solid var(--yellow);font-size:19px;line-height:1}
+.tr .nw{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:2px;font-size:12px;font-weight:700;background:var(--yellow);color:#14181f;border-radius:999px;padding:0 8px}
+.gh{position:absolute;top:56px;z-index:1;width:26px;height:26px;margin:-13px 0 0 -13px;border:3px dashed var(--yellow);border-radius:50%}
+.gh span{position:absolute;left:50%;bottom:calc(100% + 28px);transform:translateX(-50%);white-space:nowrap;font-size:12px;color:var(--mute)}
+@media(prefers-reduced-motion:reduce){.tr{transition:none}}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);margin-top:6px}
+.stats>div{padding:14px 14px 0 0}
+.stats>div+div{padding-left:14px;border-left:1px solid var(--line)}
+.stats small{display:block;color:var(--mute);font-size:13px}
+.stats .v{font-size:30px;font-weight:700;line-height:1.1}
+.stats select{font-size:14px;padding:3px 6px;border-radius:6px;margin-top:2px;max-width:100%}
+@media(max-width:560px){.stats{grid-template-columns:1fr}.stats>div+div{border-left:0;padding-left:0}}
+h2{font-size:22px;margin:22px 0 4px;font-weight:600}
+.next{list-style:none;margin:0;padding:0}
+.next li{display:grid;grid-template-columns:1fr auto auto;gap:14px;padding:9px 0;border-bottom:1px solid var(--line)}
+.next .d{font-size:20px;font-weight:600}
+.next s{color:var(--mute);text-decoration:none}
+.tag{font-size:12px;color:var(--mute)}
+.late{color:var(--red)}.ok{color:var(--green)}
+.src{font-size:13px;color:var(--mute);margin:14px 0 0}
+#hist,#empty{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px}
+.hscroll{overflow-x:auto;scrollbar-width:thin;flex:1;min-width:0}
+.hwrap{display:flex;margin-top:4px}.yax{flex:none}
+.exp{margin:0 0 6px;font-size:16px}.sum{margin:0 0 10px;font-size:17px;font-weight:500}
+.leg{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:8px 0 4px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.cap{font-size:14px;color:var(--mute);margin:8px 0 0}.cap b{color:var(--ink)}
+.hs small{max-width:190px}#hist svg{display:block;max-width:none}#hist text{fill:var(--mute);font:12px "Hanken Grotesk",sans-serif}
+.hs{display:flex;gap:28px;flex-wrap:wrap;margin:8px 0 12px}
+.hs .v{font-size:34px;font-weight:700;display:block;line-height:1.1}
+</style>
+</head>
+<body>
+<div class="bar"><span class="brand d"><i></i>Where’s my train</span>
+<div class="seg" role="tablist"><button role="tab" id="t1" aria-selected="true">Live</button><button role="tab" id="t2" aria-selected="false">History</button></div></div>
+<main>
+<section id="chat" aria-label="Chat"><div class="chips" id="chips"></div><div id="log" aria-live="polite"></div>
+<form id="f"><input id="q" placeholder="Train number, e.g. 12951" autocomplete="off" aria-label="Train number or question"><button>Ask</button></form></section>
+<div>
+<section id="live" aria-label="Live status"><div id="empty">Type a 5-digit train number to see its live route, delay and expected arrival at every stop.</div></section>
+<section id="hist" hidden aria-label="Delay history"></section>
+</div>
+</main>
+<script>
+let D=null,sel=0;const $=i=>document.getElementById(i),log=$("log");
+const IST={timeZone:"Asia/Kolkata"};
+const day=s=>new Date(s).toLocaleDateString("en-CA",IST);
+const hm=s=>new Date(s).toLocaleTimeString("en-GB",{...IST,hour:"2-digit",minute:"2-digit"});
+const clock=(s,base)=>{if(!s)return"–";const d=Math.round((new Date(day(s))-new Date(day(base)))/864e5);return hm(s)+(d>0?" +"+d:"")};
+const mins=(a,b)=>(new Date(a)-new Date(b))/6e4;
+const iAt=(m,x)=>{const n=m.length-1;if(x<=0)return 0;if(x>=m[n])return n;let i=0;while(m[i+1]<=x)i++;return i+(x-m[i])/(m[i+1]-m[i])};
+function say(x,me){const d=document.createElement("div");d.className="m"+(me?" me":"");d.textContent=x;log.appendChild(d);log.scrollTop=log.scrollHeight}
+const where=t=>{if(t.pos==null)return t.status==="running"?"position unknown":"not running now";const i=Math.floor(t.pos),f=Math.round((t.pos-i)*100),h=t.halts;return t.pos%1===0?"at "+h[i].name:"between "+h[i].name+" and "+h[i+1].name+" ("+f+"% of the way)"};
+const lateCls=v=>v>5?"late":"ok";
+function render(){
+const t=D,h=t.halts,n=h.length,b=h[0].sched,P=k=>((k+.5)/n*100)+"%";
+const m=h.map(x=>mins(x.sched,b)),tNow=mins(t.as_of,b),xa=t.pos==null?null:t.pos,xs=iAt(m,tNow),dl=t.delay_now??0,late=dl>5;
+const ghost=(xa!=null&&dl>0)?`<div class="gh" style="left:${P(xs)}"><span>Timetable says here</span></div>`:"";
+const fl=j=>xa==null?0:Math.min(1,Math.max(0,xa-j));
+const ticks=h.map((s,k)=>`<div class="st${k==0?" first":k==n-1?" last":""}${xa!=null&&k<=xa?" done":""}">${k>0?`<i class="hf l" style="--p:${Math.min(1,Math.max(0,2*fl(k-1)-1))*100}%"></i>`:""}${k<n-1?`<i class="hf r" style="--p:${Math.min(1,2*fl(k))*100}%"></i>`:""}<span class="dot"></span><b>${s.name.replace(" Jn","")}</b><small>${clock(s.sched,b)}</small></div>`).join("");
+const opts=h.map((s,k)=>`<option value="${k}" ${k===sel?"selected":""}>${s.name}</option>`).join("");
+const nx=h.map((s,k)=>(t.pos==null||k>t.pos)?`<li><span class="d">${s.name}</span><s>${clock(s.sched,b)}</s><b class="${lateCls(s.delay??0)}">${clock(s.expected,b)}<span class="tag"> ${s.kind==="observed"?"recorded":"estimate"}</span></b></li>`:"").join("");
+$("live").innerHTML=`<div class="board"><div><div class="n d">${t.train_no}</div><div class="nm d">${t.name}</div><div class="rt">${t.from} to ${t.to} · started ${t.start_date}</div></div><span class="pill ${late?"":"ok"}">${dl>0?dl+" min late":"On time"}</span></div>
+<div class="sheet"><div class="rail" id="rail" role="group" aria-label="Route: ${t.name} is ${where(t)}, ${dl} minutes late"><div class="lane" style="width:max(100%,${n*130}px)">${ticks}${ghost}${xa!=null?`<div class="tr" id="tr" style="left:${P(0)}"><span class="nw">Now</span><b>🚆</b></div>`:""}</div></div>
+<div class="stats"><div><small>Position</small><span class="v d" style="font-size:22px">${where(t)}</span></div>
+<div><small>Delay now</small><span class="v d ${lateCls(dl)}">${dl>0?dl+" min":"None"}</span></div>
+<div><small>Arrival at <select id="st" aria-label="Your station">${opts}</select></small><span class="v d" id="arr"></span><small id="typ"></small></div></div>
+<h2 class="d">Next stops</h2><ol class="next" style="padding:0">${nx||"<li><span>Journey complete</span></li>"}</ol>
+<p class="src">Source: ${t.source}. Updated ${hm(t.as_of)} IST. “Estimate” times are the provider’s predictions, not official Indian Railways information.</p></div>`;
+const arr=()=>{const k=+$("st").value,s=h[k];sel=k;
+$("arr").innerHTML=(t.pos!=null&&k<=t.pos?"Passed":clock(s.expected,b)+` <span class="tag" style="font-family:Hanken Grotesk">${s.kind==="observed"?"recorded":"estimate"}</span>`);
+$("typ").textContent=s.typical!=null?"Scheduled "+clock(s.sched,b)+". Typical delay here: "+s.typical+" min.":"Scheduled "+clock(s.sched,b)+".";};
+$("st").onchange=arr;arr();
+const rail=$("rail");
+if(xa!=null)requestAnimationFrame(()=>requestAnimationFrame(()=>{$("tr").style.left=P(xa);
+rail.scrollTo({left:(xa+.5)/n*rail.scrollWidth-rail.clientWidth/2,behavior:"smooth"})}));
+let dx=0,sx=0,mv=0;
+rail.onpointerdown=e=>{if(e.pointerType!=="mouse")return;dx=e.clientX;sx=rail.scrollLeft;mv=1;rail.classList.add("drag")};
+rail.onpointermove=e=>{if(mv)rail.scrollLeft=sx-(e.clientX-dx)};
+rail.onpointerup=rail.onpointerleave=()=>{mv=0;rail.classList.remove("drag")};
+hist()}
+function hist(){const t=D,h=t.halts.filter(s=>s.typical!=null),H=t.history||{};
+if(!h.length){$("hist").innerHTML="<p>No delay history available for this train yet.</p>";return}
+const raw=Math.max(...h.map(s=>s.typical),10),step=raw<=30?10:raw<=60?20:raw<=120?25:50,mx=Math.ceil(raw/step)*step,
+PAD=70,st=44,W=PAD+h.length*st+16,Y=v=>200-v/mx*170,tk=[];for(let v=0;v<=mx;v+=step)tk.push(v);
+const grid=tk.map(v=>`<line x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/>`).join("");
+const yl=tk.map(v=>`<text x="42" y="${Y(v)+4}" text-anchor="end">${v}</text>`).join("");
+const bars=h.map((s,i)=>{const x=PAD+i*st+7,hh=Math.max(0,s.typical/mx*170),w=H.worst===s.name,cx=x+15;
+return `<g><title>${s.name}: usually ${s.typical>0?s.typical+" min late":"on time"}</title><rect x="${x}" y="${200-hh}" width="30" height="${hh}" rx="4" fill="${s.typical>10?"var(--red)":"var(--board)"}"/><text x="${cx}" y="${192-hh}" text-anchor="middle" style="font-weight:700;fill:var(--ink)">${s.typical}</text>${w?`<text x="${cx}" y="${178-hh}" text-anchor="middle" style="fill:var(--red);font-weight:700">Worst</text>`:""}<text transform="translate(${cx+4} 214) rotate(-50)" text-anchor="end">${s.name.replace(" Jn","")}</text></g>`}).join("");
+$("hist").innerHTML=`<h2 class="d" style="margin-top:0">How late does ${t.name} usually run?</h2>
+<p class="exp">This chart shows the train’s <b>usual delay at each stop</b>, based on its past journeys. It is not today’s live delay. <b>A taller bar means the train is usually later at that stop.</b></p>
+<p class="sum">On average it arrives ${H.avg_delay??"–"} min late, and only ${H.punctuality??"–"}% of arrivals are within 5 min of the timetable.</p>
+<div class="hs"><div><small>Average delay at a stop</small><span class="v d">${H.avg_delay??"–"} min</span></div><div><small>Arrivals within 5 min of schedule</small><span class="v d">${H.punctuality??"–"}%</span></div><div><small>Stop with the biggest delay</small><span class="v d" style="font-size:24px">${H.worst??"–"}</span></div></div>
+<div class="leg"><span><i style="background:var(--board)"></i>10 min late or less</span><span><i style="background:var(--red)"></i>More than 10 min late</span></div>
+<div class="hwrap"><svg class="yax" width="46" height="320" viewBox="0 0 46 320" role="img" aria-label="Minutes late scale">${yl}<text transform="translate(8 115) rotate(-90)" text-anchor="middle">Minutes late (typical)</text></svg>
+<div class="hscroll"><svg width="${W}" height="320" viewBox="0 0 ${W} 320" role="img" aria-label="Typical delay in minutes at each stop of ${t.name}">${grid}${bars}</svg></div></div>
+<p class="cap">Read it left to right: <b>${h[0].name}</b> (start) to <b>${h[h.length-1].name}</b> (end). Each bar is one stop, and the number on top is its usual delay in minutes. ${h.length>14?`Scroll sideways to see all ${h.length} stops.`:""}</p>
+<p class="src">Source: the data provider’s delay report. Our own history, built from your collected data, will replace it.</p>`}
+async function load(no){
+say("Looking up "+no+"…");
+try{const r=await fetch("/api/train/"+no+"/route");if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.detail||("Error "+r.status))}
+D=await r.json();sel=D.halts.length-1;$("empty")&&0;render();return true}
+catch(e){say("Sorry, I couldn’t get that train: "+e.message);return false}}
+async function answer(x){
+const m=x.match(/\b\d{5}\b/),no=m?m[0]:D&&D.train_no;
+if(!no){say("Send a 5-digit train number, for example 12951.");return}
+if(!D||D.train_no!==no){if(!await load(no))return}
+const t=D,h=t.halts,l=x.toLowerCase(),b=h[0].sched,k0=h.findIndex(s=>l.includes(s.name.split(" ")[0].toLowerCase()));
+const left=h.map((s,k)=>({s,k})).filter(o=>t.pos==null||o.k>t.pos);
+if(/next|stops/.test(l))say(left.slice(0,3).map(o=>o.s.name+" "+clock(o.s.expected,b)).join("\n")||"This train has finished its journey.");
+else if(/arriv|reach|when/.test(l)){const k=k0>=0?k0:h.length-1,s=h[k];say(t.pos!=null&&k<=t.pos?"It has already passed "+s.name+".":"Expected at "+s.name+" around "+clock(s.expected,b)+" (scheduled "+clock(s.sched,b)+"). This is the provider’s estimate.")}
+else if(/late|delay/.test(l))say((t.delay_now>0?t.name+" is running "+t.delay_now+" min late.":t.name+" is on time.")+" Last updated "+hm(t.as_of)+" IST.");
+else if(/where|location|now/.test(l))say(t.name+" is "+where(t)+".");
+else say(t.name+" is "+where(t)+". "+(t.delay_now>0?t.delay_now+" min late.":"On time."))}
+$("f").onsubmit=e=>{e.preventDefault();const v=$("q").value.trim();if(!v)return;say(v,true);$("q").value="";answer(v)};
+$("chips").innerHTML=`<button type="button" data-q="12951">12951</button><button type="button" data-q="Next stops">Next stops</button><button type="button" data-q="Is it late?">Is it late?</button>`;
+$("chips").onclick=e=>{const v=e.target.dataset.q;if(v){say(v,true);answer(v)}};
+const tab=a=>{$("t1").setAttribute("aria-selected",a===1);$("t2").setAttribute("aria-selected",a===2);$("live").hidden=a!==1;$("hist").hidden=a!==2};
+$("t1").onclick=()=>tab(1);$("t2").onclick=()=>tab(2);
+say("Send a train number and I’ll show its real route, how late it is, and when it reaches each stop.");
+</script>
+</body>
+</html>

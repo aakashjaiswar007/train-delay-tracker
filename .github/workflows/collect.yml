@@ -1,0 +1,23 @@
+name: collect-train-status
+on:
+  schedule:
+    - cron: "*/15 * * * *"     # every 15 min (GitHub may delay runs a little)
+  workflow_dispatch:
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r backend/requirements.txt
+      - run: python backend/collector.py
+        working-directory: .
+        env:
+          PYTHONPATH: backend
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PROVIDER: http
+          PROVIDER_URL: ${{ secrets.PROVIDER_URL }}
+          PROVIDER_KEY: ${{ secrets.PROVIDER_KEY }}
+          PROVIDER_KEY_HEADER: ${{ secrets.PROVIDER_KEY_HEADER }}
+          PROVIDER_FIELDS: ${{ secrets.PROVIDER_FIELDS }}
