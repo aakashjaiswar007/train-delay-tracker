@@ -19,7 +19,7 @@ SAMPLE = os.getenv("RAILRADAR_SAMPLE_DIR")
 LIMIT = int(os.getenv("MONTHLY_REQUEST_LIMIT", "450"))      # free plan is 500; keep a safety margin
 QUOTA = os.path.join(os.path.dirname(__file__), "..", "data", "quota.json")
 _cache = {}
-DISK_TTL = {"delay": 7 * 86400, "schedule": 30 * 86400}      # slow-changing data is kept on disk
+DISK_TTL = {"delay": 7 * 86400, "schedule": 30 * 86400, "stations": 30 * 86400, "trainlist": 30 * 86400, "between": 86400}      # slow-changing data is kept on disk
 
 class QuotaExceeded(Exception): pass
 
@@ -88,3 +88,29 @@ def route(train_no):
             "history": {"avg_delay": s.get("averageArrivalDelayMinutes"), "punctuality": s.get("punctualityPercentage"),
                         "worst": (s.get("maxDelayStation") or {}).get("stationName")},
             "source": "RailRadar (independent; not affiliated with Indian Railways)"}
+
+
+# ---- search helpers: find trains without knowing the number ----
+def stations():
+    """code -> name for every station. One request, then kept 30 days on disk."""
+    return _get("/lookup/stations", "stations", "all", 86400)
+
+def train_names():
+    """train number -> name. One request, then kept 30 days on disk."""
+    return _get("/lookup/trains", "trainlist", "all", 86400)
+
+def _t(o, *keys):
+    for k in keys:
+        if (o or {}).get(k): return o[k]
+
+def between(frm, to, date=None):
+    """Trains running between two station codes (static timetable, 1 request per pair per day)."""
+    d = _get(f"/trains/between/{frm}/{to}" + (f"?date={date}" if date else ""),
+             "between", f"{frm}_{to}" + (f"_{date}" if date else ""), 3600)
+    out = []
+    for x in d.get("trains", []):
+        t, a, b = x.get("train") or {}, x.get("from") or {}, x.get("to") or {}
+        out.append({"number": t.get("number"), "name": t.get("name"), "type": t.get("type"), "days": t.get("runDays"),
+                    "dep": _t(a, "departure", "scheduledDeparture", "departureTime", "arrival", "scheduledArrival"),
+                    "arr": _t(b, "arrival", "scheduledArrival", "arrivalTime", "departure", "scheduledDeparture")})
+    return {"from": d.get("from"), "to": d.get("to"), "count": len(out), "trains": out}

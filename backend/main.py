@@ -1,4 +1,4 @@
-import csv, os
+import csv, os, re
 import requests
 import railradar          # loads .env first
 from datetime import datetime, timedelta, timezone
@@ -65,6 +65,28 @@ def api_route(train_no: str):
         raise HTTPException(502, f"Data provider error {e.response.status_code}")
     except KeyError as e:
         raise HTTPException(500, f"Missing setting or field: {e}")
+
+def _call(fn, *a):
+    try: return fn(*a)
+    except railradar.QuotaExceeded as e: raise HTTPException(429, str(e))
+    except FileNotFoundError: raise HTTPException(404, "Not available in offline sample mode")
+    except requests.HTTPError as e:
+        code = e.response.status_code
+        raise HTTPException(404 if code == 404 else 502, "No trains found" if code == 404 else f"Data provider error {code}")
+
+@app.get("/api/stations")
+def api_stations(): return _call(railradar.stations)
+
+@app.get("/api/trains")
+def api_trains(): return _call(railradar.train_names)
+
+@app.get("/api/between/{frm}/{to}")
+def api_between(frm: str, to: str, date: str | None = None):
+    frm, to = frm.upper(), to.upper()
+    if not (re.fullmatch(r"[A-Z0-9]{1,10}", frm) and re.fullmatch(r"[A-Z0-9]{1,10}", to)):
+        raise HTTPException(400, "Invalid station code")
+    if date and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date): raise HTTPException(400, "Invalid date")
+    return _call(railradar.between, frm, to, date)
 
 # The website: open http://127.0.0.1:8000/
 FRONT = os.path.join(os.path.dirname(__file__), "..", "frontend")

@@ -1,7 +1,7 @@
 """Runs on a schedule. Fetches status for every train in tracked_trains.txt
 and stores it, so history builds up automatically. Respects rate limits."""
 import os, time, logging
-from db import save_status
+from db import save_status, save_halts
 from providers import get_provider
 
 logging.basicConfig(level=logging.INFO)
@@ -15,6 +15,7 @@ def main(path=os.path.join(os.path.dirname(__file__), "tracked_trains.txt")):
             s = provider.get_status(no)
             if s.get("delay_min") is not None:
                 save_status(s)
+                save_halts(s)
                 logging.info("saved %s delay=%s", no, s["delay_min"])
         except Exception as e:             # one bad train must not stop the run
             logging.warning("failed %s: %s", no, e)

@@ -1,3 +1,6 @@
+from dotenv import load_dotenv
+load_dotenv()
+
 import os
 from datetime import datetime, timezone
 from sqlalchemy import (create_engine, MetaData, Table, Column, Integer, String,
@@ -5,6 +8,7 @@ from sqlalchemy import (create_engine, MetaData, Table, Column, Integer, String,
 
 engine = create_engine(os.getenv("DATABASE_URL", "sqlite:///train.db"))
 meta = MetaData()
+
 status_log = Table("status_log", meta,
     Column("id", Integer, primary_key=True),
     Column("train_no", String(10), index=True),
@@ -12,6 +16,7 @@ status_log = Table("status_log", meta,
     Column("delay_min", Float),
     Column("fetched_at", DateTime(timezone=True)),
 )
+
 halt_snapshots = Table("halt_snapshots", meta,
     Column("id", Integer, primary_key=True),
     Column("fetched_at", DateTime(timezone=True)),
@@ -21,8 +26,22 @@ halt_snapshots = Table("halt_snapshots", meta,
     Column("sched", String(30)), Column("expected", String(30)),
     Column("delay_min", Float), Column("kind", String(12)), Column("delay_now", Float),
 )
-meta.create_all(engine)
 
+halt_log = Table("halt_log", meta,
+    Column("id", Integer, primary_key=True),
+    Column("train_no", String(10), index=True),
+    Column("station_code", String(10), index=True),
+    Column("station_name", String(80)),
+    Column("status", String(20)),
+    Column("scheduled_arrival", DateTime(timezone=True)),
+    Column("actual_arrival", DateTime(timezone=True)),
+    Column("delay_arrival", Float),
+    Column("day_of_week", Integer),
+    Column("hour", Integer),
+    Column("fetched_at", DateTime(timezone=True)),
+)
+
+meta.create_all(engine)
 def save_status(s: dict):
     with engine.begin() as c:
         c.execute(status_log.insert().values(
@@ -53,3 +72,24 @@ def last_snapshot_time(train_no: str):
     with engine.connect() as c:
         return c.execute(select(func.max(halt_snapshots.c.fetched_at))
                          .where(halt_snapshots.c.train_no == train_no)).scalar()
+
+
+def _dt(v):
+    return datetime.fromisoformat(v) if v else None
+
+def save_halts(s: dict):
+    now = datetime.now(timezone.utc)
+    rows = []
+    for h in s.get("halts", []):
+        sched = _dt(h.get("scheduled_arrival"))
+        if sched is None:          # skip the origin station (no arrival time)
+            continue
+        rows.append(dict(
+            train_no=s["train_no"], station_code=h.get("code"),
+            station_name=h.get("name"), status=h.get("status"),
+            scheduled_arrival=sched, actual_arrival=_dt(h.get("actual_arrival")),
+            delay_arrival=h.get("delay_arrival"),
+            day_of_week=sched.weekday(), hour=sched.hour, fetched_at=now))
+    if rows:
+        with engine.begin() as c:
+            c.execute(halt_log.insert(), rows)

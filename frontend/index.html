@@ -84,16 +84,36 @@ h2{font-size:22px;margin:22px 0 4px;font-weight:600}
 .hs small{max-width:190px}#hist svg{display:block;max-width:none}#hist text{fill:var(--mute);font:12px "Hanken Grotesk",sans-serif}
 .hs{display:flex;gap:28px;flex-wrap:wrap;margin:8px 0 12px}
 .hs .v{font-size:34px;font-weight:700;display:block;line-height:1.1}
+#find{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px}
+.fg{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:end}
+.fg label,.fr label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+.fg input{width:100%}
+.sw{border:1px solid var(--line);background:var(--bg);border-radius:10px;height:42px;width:42px}
+.fr{display:flex;gap:12px;margin-top:14px;flex-wrap:wrap;align-items:flex-end}
+.fr .go{background:var(--yellow);color:#14181f;border:0;border-radius:10px;font-weight:700;padding:10px 22px}
+.res{list-style:none;margin:10px 0 0;padding:0}
+.res button{display:grid;grid-template-columns:76px 1fr auto;gap:2px 14px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 4px;border-radius:0}
+.res button:hover{background:var(--bg)}
+.res .n{font-size:26px;font-weight:700}
+.res .tm{text-align:right;font-weight:500;white-space:nowrap}
+@media(max-width:560px){.fg{grid-template-columns:1fr}.sw{justify-self:start}.res button{grid-template-columns:64px 1fr}.res .tm{grid-column:2;text-align:left}}
 </style>
 </head>
 <body>
 <div class="bar"><span class="brand d"><i></i>Where’s my train</span>
-<div class="seg" role="tablist"><button role="tab" id="t1" aria-selected="true">Live</button><button role="tab" id="t2" aria-selected="false">History</button></div></div>
+<div class="seg" role="tablist"><button role="tab" id="t0" aria-selected="true">Find trains</button><button role="tab" id="t1" aria-selected="false">Live</button><button role="tab" id="t2" aria-selected="false">History</button></div></div>
 <main>
 <section id="chat" aria-label="Chat"><div class="chips" id="chips"></div><div id="log" aria-live="polite"></div>
-<form id="f"><input id="q" placeholder="Train number, e.g. 12951" autocomplete="off" aria-label="Train number or question"><button>Ask</button></form></section>
+<form id="f"><input id="q" placeholder="Train number or name" autocomplete="off" aria-label="Train number or question"><button>Ask</button></form></section>
 <div>
-<section id="live" aria-label="Live status"><div id="empty">Type a 5-digit train number to see its live route, delay and expected arrival at every stop.</div></section>
+<section id="find" aria-label="Find trains"><h2 class="d" style="margin-top:0">Find trains between two stations</h2>
+<div class="fg"><div><label for="from">From</label><input id="from" list="sl" placeholder="Station name or code" autocomplete="off"></div>
+<button class="sw" id="swap" type="button" aria-label="Swap stations">⇅</button>
+<div><label for="to">To</label><input id="to" list="sl" placeholder="Station name or code" autocomplete="off"></div></div>
+<datalist id="sl"></datalist>
+<div class="fr"><button class="go" id="go" type="button">Search trains</button><div><label for="dt">Travel date (optional)</label><input type="date" id="dt" style="flex:none"></div></div>
+<p class="src" id="fmsg" aria-live="polite">Start typing a station name, then choose it from the list.</p><ul class="res" id="res"></ul></section>
+<section id="live" aria-label="Live status" hidden><div id="empty">Type a 5-digit train number to see its live route, delay and expected arrival at every stop.</div></section>
 <section id="hist" hidden aria-label="Delay history"></section>
 </div>
 </main>
@@ -155,10 +175,11 @@ $("hist").innerHTML=`<h2 class="d" style="margin-top:0">How late does ${t.name} 
 async function load(no){
 say("Looking up "+no+"…");
 try{const r=await fetch("/api/train/"+no+"/route");if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.detail||("Error "+r.status))}
-D=await r.json();sel=D.halts.length-1;$("empty")&&0;render();return true}
+D=await r.json();sel=D.halts.length-1;render();tab(1);return true}
 catch(e){say("Sorry, I couldn’t get that train: "+e.message);return false}}
 async function answer(x){
 const m=x.match(/\b\d{5}\b/),no=m?m[0]:D&&D.train_no;
+if(!m&&x.length>2&&!/\b(next|stops|late|delay|where|location|now|arriv\w*|reach|when)\b/i.test(x))return byName(x);
 if(!no){say("Send a 5-digit train number, for example 12951.");return}
 if(!D||D.train_no!==no){if(!await load(no))return}
 const t=D,h=t.halts,l=x.toLowerCase(),b=h[0].sched,k0=h.findIndex(s=>l.includes(s.name.split(" ")[0].toLowerCase()));
@@ -171,9 +192,36 @@ else say(t.name+" is "+where(t)+". "+(t.delay_now>0?t.delay_now+" min late.":"On
 $("f").onsubmit=e=>{e.preventDefault();const v=$("q").value.trim();if(!v)return;say(v,true);$("q").value="";answer(v)};
 $("chips").innerHTML=`<button type="button" data-q="12951">12951</button><button type="button" data-q="Next stops">Next stops</button><button type="button" data-q="Is it late?">Is it late?</button>`;
 $("chips").onclick=e=>{const v=e.target.dataset.q;if(v){say(v,true);answer(v)}};
-const tab=a=>{$("t1").setAttribute("aria-selected",a===1);$("t2").setAttribute("aria-selected",a===2);$("live").hidden=a!==1;$("hist").hidden=a!==2};
-$("t1").onclick=()=>tab(1);$("t2").onclick=()=>tab(2);
-say("Send a train number and I’ll show its real route, how late it is, and when it reaches each stop.");
+const tab=a=>{[0,1,2].forEach(i=>$("t"+i).setAttribute("aria-selected",i===a));$("find").hidden=a!==0;$("live").hidden=a!==1;$("hist").hidden=a!==2};
+$("t0").onclick=()=>tab(0);$("t1").onclick=()=>tab(1);$("t2").onclick=()=>tab(2);
+let ST=null,TN=null;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const days=d=>!d||!d.length?"":d.length===7?"runs daily":d.map(x=>x[0].toUpperCase()+x.slice(1)).join(" ");
+const tm=s=>!s?"–":String(s).includes("T")?hm(s):String(s);
+async function stLoad(){try{const r=await fetch("/api/stations");if(!r.ok)throw 0;ST=await r.json();
+$("sl").innerHTML=Object.entries(ST).map(([c,n])=>`<option value="${esc(n)} (${c})">`).join("")}
+catch(e){$("fmsg").textContent="The station list isn’t available right now. Type a station code such as NDLS instead."}}
+const code=v=>{v=v.trim();const m=v.match(/\(([A-Z0-9]+)\)\s*$/i);if(m)return m[1].toUpperCase();const u=v.toUpperCase();
+if(/^[A-Z0-9]{2,5}$/.test(u)&&(!ST||ST[u]))return u;const hit=ST?Object.entries(ST).filter(([c,n])=>n.toLowerCase()===v.toLowerCase()):[];return hit.length===1?hit[0][0]:null};
+async function find(){const a=code($("from").value),b=code($("to").value),m=$("fmsg"),ul=$("res");ul.innerHTML="";
+if(!a||!b){m.textContent="Pick both stations from the suggestions, or type their codes.";return}
+if(a===b){m.textContent="Choose two different stations.";return}
+m.textContent="Searching…";
+try{const d=$("dt").value,r=await fetch(`/api/between/${a}/${b}`+(d?"?date="+d:""));const j=await r.json().catch(()=>({}));
+if(!r.ok)throw new Error(r.status===404?"No trains found. Try another date, or leave the date empty.":(j.detail||"Error "+r.status));
+m.textContent=j.count+" trains from "+((j.from||{}).name||a)+" to "+((j.to||{}).name||b)+". Select one to track it.";
+ul.innerHTML=j.trains.map(t=>`<li><button type="button" data-no="${esc(t.number)}"><span class="n d">${esc(t.number)}</span><span><b>${esc(t.name)}</b><br><span class="tag">${esc([t.type,days(t.days)].filter(Boolean).join(", "))}</span></span><span class="tm">${esc(tm(t.dep))}<br>${esc(tm(t.arr))}</span></button></li>`).join("")}
+catch(e){m.textContent=e.message}}
+async function byName(x){if(!TN){try{const r=await fetch("/api/trains");if(!r.ok)throw 0;TN=await r.json()}catch(e){say("Train names aren’t available right now. Send a 5-digit train number, or use Find trains.");return}}
+const q=x.toLowerCase().split(/\s+/).filter(Boolean),hit=Object.entries(TN).filter(([n,s])=>q.every(w=>s.toLowerCase().includes(w))).slice(0,6);
+if(!hit.length){say("No train name matches “"+x+"”. Try Find trains to search by station.");return}
+if(hit.length===1)return answer(hit[0][0]);
+say("Which one?\n"+hit.map(([n,s])=>n+" "+s).join("\n")+"\nSend the number.")}
+$("go").onclick=find;$("swap").onclick=()=>{const a=$("from").value;$("from").value=$("to").value;$("to").value=a};
+[$("from"),$("to")].forEach(i=>i.onkeydown=e=>{if(e.key==="Enter")find()});
+$("res").onclick=e=>{const b=e.target.closest("button");if(b){say(b.dataset.no,true);answer(b.dataset.no)}};
+stLoad();
+say("Send a train number or name and I’ll show its real route, how late it is, and when it reaches each stop. Don’t know it? Use Find trains.");
 </script>
 </body>
 </html>
