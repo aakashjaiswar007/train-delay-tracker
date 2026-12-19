@@ -1,66 +1,189 @@
-# Train chatbot (unofficial)
-Type a train number, get schedule, live status, and a predicted delay.
+# Train Delay Tracker (Unofficial)
 
-## Run the API
-    cd backend && pip install -r requirements.txt
-    uvicorn main:app --reload
-Docs at http://127.0.0.1:8000/docs
+Type a train number and get its schedule, live status, and a predicted delay. The project also logs delays automatically, so a real dataset builds up over time and feeds a delay-prediction model and a Power BI dashboard.
 
-## Next steps
-1. Download an open schedule dataset (data.gov.in or datameet/railways, CC0) into backend/data/schedule.csv.
-2. Add a permitted live-status provider in providers.py.
-3. Log status every 10-15 min (Lambda/Cloud Functions) into S3/BigQuery.
-4. Train a delay model (baseline vs LightGBM, report MAE) and load it in /predict.
-5. Build the Power BI dashboard from the logged table.
-6. Deploy API on Cloud Run/App Runner; host the web page on Vercel/Netlify.
+> Unofficial project. Not affiliated with Indian Railways. Predicted times are estimates, not official railway information.
 
-Disclaimer: unofficial project, not affiliated with Indian Railways. Credit data sources and respect their licences.
+## What it does
 
-## Automatic data collection (no manual feeding)
-- `backend/tracked_trains.txt` lists the trains to follow. Add a number, and it is tracked from the next run.
-- `backend/collector.py` fetches each train's status and stores it in the database (`status_log`).
-- `.github/workflows/collect.yml` runs the collector every 15 minutes. Set these repository secrets:
-  `DATABASE_URL` (a free hosted Postgres works), `PROVIDER_URL`, `PROVIDER_KEY`, `PROVIDER_KEY_HEADER`, `PROVIDER_FIELDS`.
-- The API serves the freshest stored status (under 10 min old), otherwise fetches live, stores it, and falls back to the last known value labelled "stale".
-- `/predict` currently uses a historical-average baseline from your own logs. Train a model and compare its MAE against this baseline.
-- Private repos have monthly Actions minute limits (check current limits). Use a public repo or a longer interval if needed.
+- **Schedule**: full station-by-station timetable for a train number.
+- **Live status**: current delay, last station crossed and next halt, with an on-time check.
+- **Delay prediction**: an estimated delay at upcoming stations, from a baseline model and a trained gradient boosting model compared on MAE.
+- **Automatic data collection**: a scheduled job logs every tracked train every 15 minutes into a database.
+- **Analytics**: aggregates and charts of delay by station, hour and day of week, plus a Power BI dashboard.
+- **Web page**: a chat-style interface with a route strip map showing where the train is versus where the timetable says it should be.
 
-Run locally: `cd backend && pip install -r requirements.txt && python collector.py && uvicorn main:app --reload`
+## Architecture
 
-## Analytics + ML (run in this order)
-    pip install -r ml/requirements.txt
-    python ml/simulate_data.py   # synthetic history, for development only
-    python ml/train.py           # baselines vs gradient boosting, time-based split -> reports/metrics.json
-    python ml/analysis.py        # CSV aggregates for Power BI + charts in reports/
-When real logs exist, point `train.py` and `analysis.py` at the `status_log` table instead of the synthetic CSV.
-Never publish results from synthetic data as real findings.
-
-## Snowflake (analytics warehouse)
-Operational store (Postgres/SQLite) takes the frequent writes. Snowflake is the analytics layer:
-    pip install -r warehouse/requirements.txt
-    python warehouse/load_to_snowflake.py synthetic   # practise with demo data
-    python warehouse/load_to_snowflake.py live        # real logs, once collected
-Run `warehouse/analytics.sql` in Snowflake to create the views, then connect Power BI to them.
-Snowflake offers a 30-day free trial; check current terms and watch credit usage (set a resource monitor, suspend the warehouse when idle).
+```
+RailRadar API
+     |
+     v
+collector.py  <--- GitHub Actions (every 15 min)
+     |
+     v
+PostgreSQL (Neon)  <---->  FastAPI (Render)  <---->  Web page (index.html)
+     |
+     +--> ml/ (training, evaluation)  -->  /predict
+     +--> Power BI dashboard
+```
 
 ## Tech stack
-| Role | Tools Used |
+
+| Layer | Tools |
 |---|---|
-| Scheduler / orchestration | GitHub Actions (`collect_free.yml`) |
-| Raw storage | CSV on a `data` branch of this repo |
-| Transform | `etl/transform.py` (pandas, Parquet) |
-| Warehouse + SQL | DuckDB (`etl/load_duckdb.py`) | 
-| Dashboard | Power BI reading `reports/v_*.csv` | 
+| Live data | RailRadar API (train live status, schedule, delay endpoints) |
+| Backend API | Python, FastAPI, Uvicorn |
+| Database | PostgreSQL on Neon (SQLite locally), SQLAlchemy, psycopg |
+| Automation | GitHub Actions (scheduled collector) |
+| Machine learning | pandas, scikit-learn, LightGBM, joblib |
+| Analytics | Power BI, CSV aggregates, matplotlib charts |
+| Frontend | HTML, CSS, JavaScript (single page, light and dark theme) |
+| Deployment | Render (API), Netlify or Vercel (web page) |
 
-Run the whole ETL on demo data:
-    pip install -r etl/requirements.txt
-    python etl/run_all.py demo
-After real data is collected: `python etl/run_all.py live`.
-The Snowflake and Azure parts are kept as optional add-ons and are not needed to run the project.
+## Project structure
 
-## Real data (RailRadar)
-`backend/railradar.py` reads the real live route and delay history. Put your key in a private `.env` file (see `.env.example`); it is git-ignored.
-Run the site: `cd backend && uvicorn main:app --reload`, then open http://127.0.0.1:8000/.
-Free-plan budget: responses are cached (live 10 min, history 1 day) and `data/quota.json` counts requests against `MONTHLY_REQUEST_LIMIT`.
-Development without spending requests: set `RAILRADAR_SAMPLE_DIR=tools` to read saved JSON files.
-Times marked "estimate" are the provider's predictions; "recorded" times were actually observed.
+```
+.
+├── .github/workflows/   # collect.yml: scheduled data collection
+├── backend/
+│   ├── main.py          # FastAPI app and endpoints
+│   ├── db.py            # database table and queries
+│   ├── providers.py     # live-data provider, configured by environment variables
+│   ├── collector.py     # fetches and stores status for all tracked trains
+│   ├── tracked_trains.txt
+│   └── requirements.txt
+├── data/                # schedule data and sample API responses
+├── ml/                  # simulate_data.py, train.py, analysis.py
+├── reports/             # metrics.json, aggregates for Power BI, charts
+├── tools/               # probe_provider.py: saves a sample provider response
+├── frontend/            # web page
+├── index.html           # web page entry
+└── README.md
+```
+
+## API endpoints
+
+| Endpoint | Description |
+|---|---|
+| `GET /train/{train_no}/schedule` | Ordered timetable for the train |
+| `GET /train/{train_no}/status` | Latest delay and last station |
+| `GET /train/{train_no}/predict` | Estimated delay with a note that it is an estimate |
+
+Interactive docs are served at `/docs` when the API is running (locally `http://127.0.0.1:8000/docs`, deployed `https://<your-render-app>.onrender.com/docs`).
+
+**How `/status` chooses its data**
+
+1. If the stored status is under 10 minutes old, it is returned with `source: "cache"`.
+2. Otherwise a live fetch is made, stored, and returned with `source: "live"`.
+3. If the live fetch fails, the last known value is returned with `source: "stale"`. If nothing exists, the API returns 503.
+
+## Getting started
+
+### 1. Clone and install
+
+```bash
+git clone https://github.com/aakashjaiswar007/train-delay-tracker.git
+cd train-delay-tracker/backend
+pip install -r requirements.txt
+```
+
+### 2. Configure environment variables
+
+Copy `.env.example` to `.env` and fill it in. Never commit `.env`.
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | Database connection string. If unset, a local SQLite file `train.db` is used |
+| `PROVIDER` | `http` for a live provider, otherwise demo data is used |
+| `PROVIDER_URL` | Live status URL with a `{train_no}` placeholder |
+| `PROVIDER_KEY` | API key |
+| `PROVIDER_KEY_HEADER` | Header name that carries the key |
+| `PROVIDER_FIELDS` | Where the delay and station sit in the response, e.g. `delay=data.delayMinutes,station=data.currentLocation.stationName` |
+| `REQUEST_DELAY_SECONDS` | Pause between trains when collecting (default 2) |
+
+To inspect a provider's raw response before mapping fields:
+
+```bash
+python tools/probe_provider.py "<PROVIDER_URL>" 12951
+```
+
+### 3. Run the API
+
+```bash
+uvicorn main:app --reload
+```
+
+Open `http://127.0.0.1:8000/docs`.
+
+### 4. Collect data
+
+Add train numbers to `backend/tracked_trains.txt` (one per line), then:
+
+```bash
+python collector.py
+```
+
+## Automatic collection (GitHub Actions)
+
+`.github/workflows/collect.yml` runs the collector every 15 minutes. Add these repository secrets under Settings, Secrets and variables, Actions:
+
+`DATABASE_URL`, `PROVIDER`, `PROVIDER_URL`, `PROVIDER_KEY`, `PROVIDER_KEY_HEADER`, `PROVIDER_FIELDS`
+
+Add a train number to `tracked_trains.txt` and it is tracked from the next run. History builds up with no manual feeding.
+
+## Machine learning and analytics
+
+Run in this order:
+
+```bash
+pip install -r ml/requirements.txt
+python ml/simulate_data.py   # synthetic history, for development only
+python ml/train.py           # baselines vs gradient boosting, time-based split -> reports/metrics.json
+python ml/analysis.py        # CSV aggregates for Power BI + charts in reports/
+```
+
+- **Baseline**: `0.6 x current delay + 0.4 x historical average delay` for the train.
+- **Model**: gradient boosting trained on logged delays, evaluated with a time-based split and compared with the baseline on MAE.
+- **Real data**: once real logs exist, point `train.py` and `analysis.py` at the `status_log` table instead of the synthetic CSV.
+- Results from synthetic data are for development only and are never reported as real findings.
+
+| Model | MAE (minutes) |
+|---|---|
+| Historical-average baseline | _fill in from reports/metrics.json_ |
+| Gradient boosting | _fill in from reports/metrics.json_ |
+
+## Power BI dashboard
+
+Built from the aggregates in `reports/` and the `status_log` table. Views include average delay by station, delay by hour of day and day of week, and on-time percentage per train.
+
+_Add a dashboard screenshot here._
+
+## Deployment
+
+- **API**: deployed on Render with root directory `backend`, build command `pip install -r requirements.txt`, and start command `uvicorn main:app --host 0.0.0.0 --port $PORT`. Set the same environment variables as above.
+- **Database**: Neon PostgreSQL, shared by the API and the GitHub Actions collector.
+- **Web page**: hosted on Netlify or Vercel, calling the Render API.
+
+## Data sources and licences
+
+- Live status and schedule: RailRadar API, used under its terms.
+- Open timetable data (optional): data.gov.in and datameet/railways (CC0).
+- This project does not scrape NTES or IRCTC.
+
+Credit all data sources and respect their licences.
+
+## Limitations
+
+- Predictions are estimates and can be wrong, especially for long distances or disrupted days.
+- Live data depends on the provider's update frequency and availability.
+- The model improves only as real logged history grows.
+
+## Author
+
+Aakash Jaiswar
+[LinkedIn](https://linkedin.com/in/aakash-jaiswar) | [GitHub](https://github.com/aakashjaiswar007)
+
+## Licence
+
+See the `LICENSE` file.
